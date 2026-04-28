@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Lightbulb. Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 20px; }
+        h1 { color: #333; }
+        section { background: #f9f9f9; padding: 20px; margin: 20px 0; border-radius: 8px; }
+        input, button { padding: 8px 12px; margin: 5px; border-radius: 4px; border: 1px solid #ccc; }
+        button { background: #4CAF50; color: white; border: none; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #eee; }
+        .online { color: green; font-weight: bold; }
+        .offline { color: red; font-weight: bold; }
+        .btn-delete { background: #e74c3c; }
+        .brand { display: flex; align-items: center; gap: 16px; margin-bottom: 30px; border-bottom: 2px solid #eee; padding-bottom: 20px; }
+        .brand-title { font-family: 'DM Mono', monospace; font-size: 32px; font-weight: 500; color: #1a1a1a; letter-spacing: -1px; }
+        .brand svg { width: 60px; height: auto; }
+    </style>
+</head>
+<body>
+
+    <div class="brand">
+        <svg width="101.80663mm" height="66.231247mm" viewBox="0 0 101.80663 66.231248" version="1.1" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(-30.093301,-123.58721)">
+            <path style="fill:none;stroke:#000000;stroke-width:1.32291667;" d="M 33.236355,173.40068 A 47.456882,47.456882 0 0 1 80.693237,125.9438 47.456882,47.456882 0 0 1 128.15012,173.40068"/>
+            <rect style="fill:none;stroke:#000000;stroke-width:1.32291667;" width="13.796124" height="13.796124" x="54.216003" y="157.64072"/>
+            <rect style="fill:none;stroke:#000000;stroke-width:1.32291667;" width="13.796124" height="13.796124" x="93.374352" y="157.64072"/>
+            <path style="fill:none;stroke:#000000;stroke-width:1.32291667;" d="m 68.154467,187.5815 -3e-6,-16.20147 v 0 h 25.171283 v 16.20146"/>
+          </g>
+        </svg>
+        <span class="brand-title">Lightbulb.</span>
+    </div>
+
+    <section>
+        <h2>Register Device</h2>
+        <input id="deviceId" placeholder="Device ID (e.g. device_001)" />
+        <input id="deviceName" placeholder="Business name" />
+        <input id="deviceCategory" placeholder="Category (e.g. barber)" />
+        <input id="deviceLocation" placeholder="Location (e.g. 123 High Street, Manchester)" />
+        <button onclick="registerDevice()">Register</button>
+    </section>
+
+    <section>
+        <h2>Upload Media</h2>
+        <input type="file" id="mediaFile" accept="image/*,video/*" />
+        <input id="mediaCategory" placeholder="Ad category (e.g. barber)" />
+        <input id="mediaDuration" placeholder="Duration (seconds)" type="number" value="10" />
+        <button onclick="uploadMedia()">Upload</button>
+    </section>
+
+    <section>
+        <h2>Media Library</h2>
+        <button onclick="loadMedia()">Refresh</button>
+        <div id="mediaList">Loading...</div>
+    </section>
+
+    <section>
+        <h2>Devices</h2>
+        <button onclick="loadDevices()">Refresh</button>
+        <div id="deviceList">Loading...</div>
+    </section>
+
+    <section>
+        <h2>Preview Device Playlist</h2>
+        <input id="previewDeviceId" placeholder="Device ID (e.g. device_001)" />
+        <button onclick="previewPlaylist()">Preview</button>
+        <div id="previewArea"></div>
+    </section>
+
+    <script>
+        async function registerDevice() {
+            const id = document.getElementById('deviceId').value;
+            const name = document.getElementById('deviceName').value;
+            const category = document.getElementById('deviceCategory').value;
+            const location = document.getElementById('deviceLocation').value;
+            await fetch('/device/register', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({id, name, category, location})
+            });
+            alert('Device registered!');
+            loadDevices();
+        }
+
+        async function uploadMedia() {
+            const file = document.getElementById('mediaFile').files[0];
+            const category = document.getElementById('mediaCategory').value;
+            const duration = document.getElementById('mediaDuration').value;
+            const form = new FormData();
+            form.append('file', file);
+            form.append('category', category);
+            form.append('duration', duration);
+            await fetch('/media/upload', {method: 'POST', body: form});
+            alert('Uploaded!');
+            loadMedia();
+        }
+
+        async function loadMedia() {
+            const r = await fetch('/media/list');
+            const data = await r.json();
+            const div = document.getElementById('mediaList');
+            if (data.length === 0) {
+                div.innerHTML = 'No media uploaded yet.';
+                return;
+            }
+            let rows = '<table><tr><th>Filename</th><th>Category</th><th>Duration</th><th>Preview</th><th>Action</th></tr>';
+            data.forEach(function(m) {
+                rows += '<tr><td>' + m.filename + '</td><td>' + m.category + '</td><td>' + m.duration + 's</td>';
+                rows += '<td><a href="' + m.url + '" target="_blank">View</a></td>';
+                rows += '<td><button class="btn-delete" onclick="deleteMedia(' + m.id + ')">Delete</button></td></tr>';
+            });
+            rows += '</table>';
+            div.innerHTML = rows;
+        }
+
+        async function deleteMedia(id) {
+            if (!confirm('Delete this media?')) return;
+            await fetch('/media/delete/' + id, {method: 'DELETE'});
+            loadMedia();
+        }
+
+        async function loadDevices() {
+            const r = await fetch('/devices');
+            const data = await r.json();
+            const div = document.getElementById('deviceList');
+            if (data.length === 0) {
+                div.innerHTML = 'No devices registered yet.';
+                return;
+            }
+            let rows = '<table><tr><th>ID</th><th>Name</th><th>Category</th><th>Location</th><th>Status</th><th>Last Seen</th><th>Action</th></tr>';
+            data.forEach(function(d) {
+                var status = d.online ? '<span class="online">Online</span>' : '<span class="offline">Offline</span>';
+                var lastSeen = d.last_seen ? new Date(d.last_seen).toLocaleString() : 'Never';
+                rows += '<tr><td>' + d.id + '</td><td>' + d.name + '</td><td>' + d.category + '</td>';
+                rows += '<td>' + (d.location || '-') + '</td>';
+                rows += '<td>' + status + '</td><td>' + lastSeen + '</td>';
+                rows += '<td><button class="btn-delete" onclick="deleteDevice(\'' + d.id + '\')">Delete</button></td></tr>';
+            });
+            rows += '</table>';
+            div.innerHTML = rows;
+        }
+
+        async function deleteDevice(id) {
+            if (!confirm('Delete this device?')) return;
+            await fetch('/device/delete/' + id, {method: 'DELETE'});
+            loadDevices();
+        }
+
+        async function previewPlaylist() {
+            const deviceId = document.getElementById('previewDeviceId').value;
+            const r = await fetch('/playlist/' + deviceId);
+            const playlist = await r.json();
+            const div = document.getElementById('previewArea');
+            if (playlist.length === 0) {
+                div.innerHTML = 'No media for this device.';
+                return;
+            }
+            let index = 0;
+            div.innerHTML = '<div style="margin-top:10px;"><img id="previewImg" src="' + playlist[0].url + '" style="max-width:100%;max-height:400px;border-radius:8px;" /><p id="previewLabel" style="text-align:center;">' + playlist[0].filename + ' - ' + playlist[0].duration + 's</p></div>';
+            setInterval(function() {
+                index = (index + 1) % playlist.length;
+                document.getElementById('previewImg').src = playlist[index].url;
+                document.getElementById('previewLabel').innerText = playlist[index].filename + ' - ' + playlist[index].duration + 's';
+            }, playlist[0].duration * 1000);
+        }
+
+        loadMedia();
+        loadDevices();
+        setInterval(loadDevices, 30000);
+    </script>
+</body>
+</html>
