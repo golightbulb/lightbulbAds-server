@@ -70,4 +70,5 @@ def monitor_devices():
             print(f"Monitor error: {e}")
         time.sleep(60)
 
-monitor_thread = threading.Thread(target=monitor_devices, daemo
+monitor_thread = threading.Thread(target=monitor_devices, daemon=True)
+monitor_thread.start()
