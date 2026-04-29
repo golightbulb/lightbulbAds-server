@@ -2,4 +2,4 @@ flask
 gunicorn
 supabase
 cloudinary
-sendgrid
+resend
